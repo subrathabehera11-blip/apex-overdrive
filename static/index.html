@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>APEX OVERDRIVE — 3D Math Racing Championship</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23050816'/%3E%3Cpath d='M14 44 L32 14 L50 44 Z' fill='%2300f0ff'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+  <!-- 3D WebGL Canvas -->
+  <canvas id="game-canvas"></canvas>
+  <div id="nitro-overlay"></div>
+
+  <!-- Global Top Bar (hidden during active race) -->
+  <header id="top-bar">
+    <div class="brand-lockup">
+      <div>
+        <div class="brand-badge">APEX OVERDRIVE</div>
+        <div class="brand-sub">Mathematics Day 3D Hypercar Championship</div>
+      </div>
+    </div>
+    <div class="top-right-status">
+      <a href="/website" target="_blank" class="btn btn-sm" style="text-decoration: none;">🌐 WEBSITE &amp; DISPLAY</a>
+      <div id="server-status-pill" class="status-pill local" title="Leaderboard synchronization status">
+        <span class="status-dot"></span>
+        <span id="server-status-text">CONNECTING...</span>
+      </div>
+      <div id="active-player-chip" class="player-chip" style="display: none;">
+        <span>RACER: <strong id="top-player-name">-</strong></span>
+        <span id="top-player-rank" style="color: var(--cyan); font-size: 0.76rem;">UNRANKED</span>
+        <button id="btn-switch-player" type="button">SWITCH</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- SCREEN 1: PLAYER REGISTRATION -->
+  <section id="screen-register" class="screen active">
+    <div class="panel register-card">
+      <h1>APEX OVERDRIVE</h1>
+      <p class="lead">
+        Enter your student username to load your racing profile or create a new racer account.
+        Usernames are case-insensitive and synced to the live school leaderboard.
+      </p>
+      <form id="form-register">
+        <div class="input-group">
+          <label for="input-username">Player Username</label>
+          <input
+            id="input-username"
+            type="text"
+            minlength="2"
+            maxlength="18"
+            placeholder="e.g. Aarav_7B"
+            autocomplete="off"
+            required
+          />
+        </div>
+        <div id="reg-error" class="reg-error"></div>
+        <div class="reg-actions">
+          <button id="btn-register-submit" type="submit" class="btn btn-primary">
+            REGISTER / LOAD PROFILE
+          </button>
+          <button id="btn-reg-leaderboard" type="button" class="btn btn-secondary">
+            VIEW LIVE TOP-15 LEADERBOARD
+          </button>
+        </div>
+      </form>
+      <div id="reg-profile-preview" class="reg-profile-preview" style="display: none;"></div>
+    </div>
+  </section>
+
+  <!-- SCREEN 2: MAIN MENU -->
+  <section id="screen-menu" class="screen">
+    <div class="panel menu-layout">
+      <div class="menu-title">
+        <h1>APEX OVERDRIVE</h1>
+        <div class="subtitle">Forza Precision × Cyberpunk Speed</div>
+      </div>
+
+      <nav class="menu-nav">
+        <button id="menu-btn-play" class="btn btn-primary menu-btn play-cta" type="button">
+          <span>1. PLAY</span>
+          <span class="tag">START EVENT →</span>
+        </button>
+        <button id="menu-btn-garage" class="btn menu-btn" type="button">
+          <span>2. GARAGE</span>
+          <span id="menu-car-tag" class="tag">CHIRON SS</span>
+        </button>
+        <button id="menu-btn-tracks" class="btn menu-btn" type="button">
+          <span>3. TRACK SELECTION</span>
+          <span id="menu-track-tag" class="tag">APEX GP</span>
+        </button>
+        <button id="menu-btn-difficulty" class="btn menu-btn" type="button">
+          <span>4. DIFFICULTY</span>
+          <span id="menu-diff-tag" class="tag">CLASS 5</span>
+        </button>
+        <button id="menu-btn-leaderboard" class="btn menu-btn" type="button">
+          <span>5. LEADERBOARD</span>
+          <span class="tag">LIVE TOP 15</span>
+        </button>
+        <button id="menu-btn-settings" class="btn menu-btn" type="button">
+          <span>6. SETTINGS</span>
+          <span class="tag">AUDIO · GFX</span>
+        </button>
+        <button id="menu-btn-howto" class="btn menu-btn" type="button">
+          <span>7. HOW TO PLAY</span>
+          <span class="tag">CONTROLS & RULES</span>
+        </button>
+      </nav>
+
+      <div class="menu-summary">
+        <div>
+          <span>Races</span>
+          <strong id="summary-races">0</strong>
+        </div>
+        <div>
+          <span>Best Score</span>
+          <strong id="summary-score">0</strong>
+        </div>
+        <div>
+          <span>Math Acc.</span>
+          <strong id="summary-acc">0%</strong>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCREEN 3: GARAGE -->
+  <section id="screen-garage" class="screen">
+    <div class="panel garage-left">
+      <div class="panel-header" style="margin-bottom: 4px;">
+        <h2>HYPERCAR GARAGE</h2>
+      </div>
+      <div id="garage-car-list" style="display: flex; flex-direction: column; gap: 10px;"></div>
+    </div>
+
+    <div class="garage-center-hint">
+      <span>Drag 3D car to inspect</span>
+      <button id="btn-garage-rot-l" class="btn btn-sm" type="button">⟲</button>
+      <button id="btn-garage-rot-r" class="btn btn-sm" type="button">⟳</button>
+      <button id="btn-garage-zoom-in" class="btn btn-sm" type="button">+</button>
+      <button id="btn-garage-zoom-out" class="btn btn-sm" type="button">−</button>
+      <button id="btn-garage-orbit" class="btn btn-sm" type="button">ORBIT: ON</button>
+    </div>
+
+    <div class="panel garage-right">
+      <div>
+        <small style="color: var(--cyan); letter-spacing: 0.14em; font-weight: 700;">AUTOMOTIVE SHOWROOM TELEMETRY</small>
+        <h3 id="garage-car-name" style="font-family: var(--font-display); font-size: 1.25rem; margin-top: 2px;">Bugatti Chiron Super Sport</h3>
+        <p id="garage-car-desc" style="color: var(--text-muted); font-size: 0.8rem; margin-top: 4px;"></p>
+        <div id="garage-real-specs" class="menu-summary" style="margin-top: 10px; padding-top: 8px;">
+          <div><span>TOP SPEED</span><strong id="spec-top-speed">420 km/h</strong></div>
+          <div><span>0–100 KM/H</span><strong id="spec-zero-hundred">2.4s</strong></div>
+          <div><span>LATERAL GRIP</span><strong id="spec-grip-g">1.28 G</strong></div>
+        </div>
+      </div>
+
+      <div id="garage-stats" style="display: flex; flex-direction: column; gap: 10px;"></div>
+
+      <div>
+        <small style="color: var(--cyan); letter-spacing: 0.14em; font-weight: 700; display: block; margin-bottom: 8px;">
+          CLEARCOAT PAINT FINISH
+        </small>
+        <div id="garage-paint-grid" class="paint-grid"></div>
+      </div>
+
+      <div>
+        <small style="color: var(--magenta); letter-spacing: 0.14em; font-weight: 700; display: block; margin-bottom: 8px;">
+          NEON UNDERGLOW
+        </small>
+        <div id="garage-underglow-grid" class="paint-grid" style="grid-template-columns: repeat(6, 1fr); gap: 8px;"></div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 8px; margin-top: auto;">
+        <button id="btn-garage-next" class="btn btn-primary" type="button">SELECT CAR & NEXT →</button>
+        <button id="btn-garage-back" class="btn btn-secondary" type="button">BACK TO MENU</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCREEN 4: TRACK SELECTION -->
+  <section id="screen-tracks" class="screen">
+    <div class="panel wide-panel">
+      <div class="panel-header">
+        <h2>TRACK SELECTION</h2>
+        <span style="color: var(--text-muted); font-size: 0.85rem;">Beginner-friendly wide circuits · 3 Math Sectors</span>
+      </div>
+
+      <div id="track-grid" class="track-grid"></div>
+
+      <div class="footer-actions">
+        <button id="btn-tracks-back" class="btn btn-secondary" type="button">BACK TO MENU</button>
+        <button id="btn-tracks-next" class="btn btn-primary" type="button">CONFIRM TRACK & SELECT DIFFICULTY →</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCREEN 5: DIFFICULTY SELECTION -->
+  <section id="screen-difficulty" class="screen">
+    <div class="panel wide-panel">
+      <div class="panel-header">
+        <h2>MATHEMATICS DIFFICULTY</h2>
+        <span style="color: var(--text-muted); font-size: 0.85rem;">Select your Class Level (scales question topics & AI pace)</span>
+      </div>
+
+      <div id="diff-grid" class="diff-grid"></div>
+
+      <div class="footer-actions">
+        <button id="btn-diff-back" class="btn btn-secondary" type="button">BACK TO MENU</button>
+        <button id="btn-diff-start" class="btn btn-primary" type="button">LAUNCH RACE →</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCREEN 6: RACING HUD (Borderless 5-Zone Broadcast Telemetry) -->
+  <section id="screen-race" class="screen">
+    <div class="hud-layer">
+      <!-- Top-Left: Collapsible Pack Ticker -->
+      <div class="hud-top-left">
+        <button id="hud-pack-ticker" class="hud-pill hud-pack-ticker" type="button" title="Toggle Pack Standings">
+          PACK · P1/4
+        </button>
+        <div id="hud-pack-list" class="hud-pack-tower"></div>
+      </div>
+
+      <!-- Top-Center: Borderless Broadcast Timer + Split Delta + Sub-Strip -->
+      <div class="hud-top-center">
+        <div class="hud-broadcast-clock">
+          <div class="hud-clock-row">
+            <span id="hud-timer" class="hud-timer-main">00:00.00</span>
+            <span id="hud-split-delta" class="hud-split-delta"></span>
+          </div>
+          <div class="hud-substrip">
+            <span id="hud-sector" style="color: var(--magenta);">SECTOR 1/3</span>
+            <span class="hud-sep">·</span>
+            <span>BEST <strong id="hud-best-lap" style="color:#fff;">--:--.--</strong></span>
+            <span class="hud-sep">·</span>
+            <span id="hud-stars" style="color: #fde047;">★ 0</span>
+            <span class="hud-sep">·</span>
+            <span><strong id="hud-points" style="color: #fff;">0</strong> PTS</span>
+            <span class="hud-sep">·</span>
+            <span id="hud-streak" style="color: var(--gold);">×0</span>
+            <span id="hud-skill-chain" class="hud-skill-pill" style="display:none;">CHAIN ×1.0</span>
+          </div>
+          <div class="hud-gate-line">
+            <span id="hud-next-gate">NEXT MATH GATE: --</span>
+            <span id="hud-speedtrap-badge" class="hud-trap-badge" style="display:none;">TRAP -- KM/H</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Top-Right: Compact Hints, Optional FPS & Race Controls -->
+      <div class="hud-top-right">
+        <div class="hud-controls-row">
+          <span id="hud-fps-badge" class="hud-pill hud-fps-pill" style="display:none;">60 FPS</span>
+          <span id="hud-cam-label" class="hud-pill">CHASE</span>
+          <button id="hud-btn-cam" class="hud-mini-btn" type="button" title="Switch Camera (C)">CAM [C]</button>
+          <button id="hud-btn-line" class="hud-mini-btn" type="button" title="Toggle Racing Line (L)">LINE [L]</button>
+          <button id="hud-btn-reset" class="hud-mini-btn" type="button" title="Reset Car to Track (R)">RESET [R]</button>
+          <button id="hud-btn-pause" class="hud-mini-btn hud-mini-btn-accent" type="button" title="Pause (ESC)">PAUSE</button>
+        </div>
+        <div class="hud-key-hints">C Cam · B Rear · L Line · Shift Nitro · ESC Pause</div>
+      </div>
+
+      <!-- Bottom-Left: Circular Frosted Mini-Map + Borderless POS / LAP -->
+      <div class="hud-bottom-left">
+        <div class="minimap-ring">
+          <canvas id="minimap-canvas" width="144" height="144"></canvas>
+        </div>
+        <div class="hud-pos-stack">
+          <div id="hud-pos" class="hud-position">1ST<span style="font-size: 0.95rem; color: #cbd5e1; opacity: 0.9;">/4</span></div>
+          <div id="hud-lap" class="hud-lap-big">LAP 1/2</div>
+        </div>
+      </div>
+
+      <!-- Bottom-Center: Auto-Fade 360 Proximity Radar + Single Priority Event Toast -->
+      <div class="hud-bottom-center">
+        <div id="event-toast" class="event-toast" style="display: none;"></div>
+        <div id="hud-radar-wrap" class="hud-radar-wrap">
+          <canvas id="hud-radar-canvas" width="128" height="128"></canvas>
+        </div>
+      </div>
+
+      <!-- Bottom-Right: Nitro Bar + Open-Arc White-to-Redline 0-8 Tachometer -->
+      <div class="hud-bottom-right">
+        <div class="hud-nitro-side">
+          <div class="hud-nitro-head">
+            <span>NITRO</span>
+            <strong id="hud-nitro-pct">40%</strong>
+          </div>
+          <div class="meter-bar hud-nitro-track">
+            <div id="hud-nitro-fill" class="nitro-fill"></div>
+          </div>
+          <small id="hud-rpm-text" class="hud-rpm-sub">1,200 RPM</small>
+        </div>
+        <div class="tacho-dial">
+          <svg class="tacho-svg" viewBox="0 0 140 140">
+            <defs>
+              <linearGradient id="tachoGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#f8fafc" />
+                <stop offset="72%" stop-color="#38bdf8" />
+                <stop offset="100%" stop-color="#ef4444" />
+              </linearGradient>
+            </defs>
+            <!-- Open-arc background track (240 deg sweep from 150 deg to 390 deg, r=56, C=351.86) -->
+            <circle class="tacho-bg" cx="70" cy="70" r="56" stroke-dasharray="235 352" transform="rotate(150 70 70)" />
+            <!-- Launch Control 68%-86% Emerald Sweet Spot (visible during countdown) -->
+            <circle id="hud-launch-zone" class="tacho-launch-zone" cx="70" cy="70" r="56" stroke-dasharray="43 352" stroke-dashoffset="-159" transform="rotate(150 70 70)" />
+            <!-- Redline strip at 86%-100% -->
+            <circle class="tacho-redline" cx="70" cy="70" r="56" stroke-dasharray="33 352" stroke-dashoffset="-202" transform="rotate(150 70 70)" />
+            <!-- Active RPM Sweep Arc -->
+            <circle id="hud-rpm-arc" class="tacho-arc" cx="70" cy="70" r="56" stroke-dasharray="235 352" stroke-dashoffset="235" transform="rotate(150 70 70)" />
+            <text x="27" y="101" fill="#e2e8f0" font-size="8.5" font-weight="700" font-family="Orbitron,sans-serif">0</text>
+            <text x="20" y="64" fill="#e2e8f0" font-size="8.5" font-weight="700" font-family="Orbitron,sans-serif">2</text>
+            <text x="45" y="29" fill="#e2e8f0" font-size="8.5" font-weight="700" font-family="Orbitron,sans-serif">4</text>
+            <text x="90" y="29" fill="#f8fafc" font-size="8.5" font-weight="700" font-family="Orbitron,sans-serif">6</text>
+            <text x="108" y="101" fill="#f87171" font-size="8.5" font-weight="800" font-family="Orbitron,sans-serif">8</text>
+          </svg>
+          <div class="tacho-center-readout">
+            <span id="hud-speed" class="speed-num">0</span>
+            <span class="speed-unit">KM/H</span>
+            <span id="hud-gear" class="gear-pill">G1</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="hud-center-banner" class="hud-center-banner">
+      <div id="countdown-text" class="countdown-text"></div>
+      <div id="hud-draft-badge" class="draft-badge">⚡ SLIPSTREAM +11%</div>
+    </div>
+
+    <!-- Touchscreen Controls -->
+    <div id="touch-controls">
+      <div class="touch-group-left">
+        <button id="touch-left" class="touch-btn" type="button">◀ LEFT</button>
+        <button id="touch-right" class="touch-btn" type="button">RIGHT ▶</button>
+      </div>
+      <div class="touch-group-right">
+        <button id="touch-cam" class="touch-btn" type="button" style="height: 52px; font-size: 0.76rem;">CAM</button>
+        <button id="touch-rear" class="touch-btn" type="button" style="height: 52px; font-size: 0.76rem;">REAR</button>
+        <button id="touch-nitro" class="touch-btn nitro" type="button" style="height: 54px; font-size: 0.78rem;">NITRO</button>
+        <button id="touch-brake" class="touch-btn" type="button">BRAKE</button>
+        <button id="touch-gas" class="touch-btn" type="button" style="border-color: var(--emerald); grid-column: span 2;">GAS</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCREEN 7: RACE RESULTS & DEBRIEF -->
+  <section id="screen-results" class="screen">
+    <div class="panel wide-panel">
+      <div class="panel-header">
+        <div>
+          <small style="color: var(--cyan); letter-spacing: 0.14em; font-weight: 700;">RACE DEBRIEF & TELEMETRY</small>
+          <h2 id="res-headline">1ST PLACE · RACE COMPLETE!</h2>
+        </div>
+        <div id="res-sync-badge" class="badge">SAVED</div>
+      </div>
+
+      <div id="res-rank-banner" class="rank-banner">
+        <span id="res-rank-text">Current Event Rank: #1</span>
+        <span id="res-qualify-note" style="font-size: 0.82rem; color: var(--cyan);"></span>
+      </div>
+
+      <div class="results-grid">
+        <div class="metric-box highlight">
+          <small>Total Score</small>
+          <strong id="res-total-score">0</strong>
+        </div>
+        <div class="metric-box highlight">
+          <small>Mathematics Points</small>
+          <strong id="res-math-pts" style="color: var(--cyan);">0</strong>
+        </div>
+        <div class="metric-box highlight">
+          <small>Racing Points</small>
+          <strong id="res-racing-pts" style="color: var(--magenta);">0</strong>
+        </div>
+        <div class="metric-box highlight">
+          <small>Star Bonus Points</small>
+          <strong id="res-star-pts" style="color: #fde047;">0</strong>
+        </div>
+        <div class="metric-box">
+          <small>Stars Collected</small>
+          <strong id="res-stars-count" style="color: #fde047;">★ 0</strong>
+        </div>
+        <div class="metric-box">
+          <small>Final Position</small>
+          <strong id="res-pos">1ST</strong>
+        </div>
+        <div class="metric-box">
+          <small>Race Time</small>
+          <strong id="res-time">00:00.00</strong>
+        </div>
+        <div class="metric-box">
+          <small>Best Lap Time</small>
+          <strong id="res-best-lap">00:00.00</strong>
+        </div>
+        <div class="metric-box">
+          <small>Maximum Speed</small>
+          <strong id="res-max-speed">0 km/h</strong>
+        </div>
+        <div class="metric-box">
+          <small>Speed Trap Radar</small>
+          <strong id="res-speed-trap" style="color: var(--cyan);">0 km/h</strong>
+        </div>
+        <div class="metric-box">
+          <small>Skill Chain Bonus</small>
+          <strong id="res-skill-pts" style="color: var(--emerald);">+0 PTS</strong>
+        </div>
+        <div class="metric-box">
+          <small>Math Accuracy</small>
+          <strong id="res-accuracy">0%</strong>
+        </div>
+        <div class="metric-box">
+          <small>Correct / Incorrect</small>
+          <strong id="res-correct-wrong">0 / 0</strong>
+        </div>
+        <div class="metric-box">
+          <small>Avg Answer Time</small>
+          <strong id="res-avg-time">0.0s</strong>
+        </div>
+      </div>
+
+      <div class="footer-actions" style="justify-content: space-between;">
+        <button id="btn-res-next-player" class="btn btn-magenta" type="button">
+          CONTINUE TO NEXT PLAYER (REGISTRATION)
+        </button>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+          <button id="btn-res-leaderboard" class="btn" type="button">LIVE LEADERBOARD</button>
+          <button id="btn-res-menu" class="btn btn-secondary" type="button">RETURN TO MENU</button>
+          <button id="btn-res-replay" class="btn btn-primary" type="button">REPLAY</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCREEN 8: LIVE TOP-15 LEADERBOARD -->
+  <section id="screen-leaderboard" class="screen">
+    <div class="panel wide-panel">
+      <div class="panel-header">
+        <div>
+          <h2>LIVE TOP-15 SCHOOL LEADERBOARD</h2>
+          <small id="lb-subtitle" style="color: var(--text-muted);">
+            Ranked by best qualifying score · Tie-breaker: fastest qualifying race time
+          </small>
+        </div>
+        <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+          <span id="lb-last-updated" style="font-size: 0.74rem; color: var(--cyan); letter-spacing: 0.06em;">SYNCING...</span>
+          <button id="btn-lb-export" class="btn btn-sm" type="button" style="display: none;">⬇ EXPORT CSV</button>
+          <button id="btn-lb-organizer" class="btn btn-sm btn-secondary" type="button">🔒 ORGANIZER MODE</button>
+          <button id="btn-lb-refresh" class="btn btn-sm" type="button">↻ REFRESH</button>
+          <button id="btn-lb-back" class="btn btn-sm btn-secondary" type="button">BACK</button>
+        </div>
+      </div>
+
+      <div id="lb-notification" class="rank-banner" style="display: none;"></div>
+
+      <div style="overflow-x: auto;">
+        <table class="leaderboard-table">
+          <thead>
+            <tr>
+              <th>Rank</th>
+              <th>Username</th>
+              <th>Qualifying Points</th>
+              <th>Best Race Time</th>
+              <th>Math Accuracy</th>
+              <th>Races</th>
+              <th id="lb-th-manage" style="text-align: right; display: none;">Manage</th>
+            </tr>
+          </thead>
+          <tbody id="lb-tbody"></tbody>
+        </table>
+      </div>
+
+      <div id="lb-outside-card" class="rank-banner" style="display: none; margin-top: 14px; margin-bottom: 0;"></div>
+
+      <div id="lb-lan-note" style="margin-top: 14px; font-size: 0.78rem; color: var(--text-muted);"></div>
+    </div>
+  </section>
+
+  <!-- MODAL: MATHEMATICS CHECKPOINT CHALLENGE -->
+  <div id="modal-math" class="modal-backdrop">
+    <div class="panel math-card">
+      <div class="math-top">
+        <div class="math-badges">
+          <span id="math-sector-badge" class="badge">SECTOR 1 CHECKPOINT</span>
+          <span id="math-topic-badge" class="badge" style="color: #e9d5ff; border-color: var(--purple);">TOPIC</span>
+          <span id="math-streak-badge" class="badge streak">STREAK ×0</span>
+        </div>
+        <div class="math-timer-text" id="math-timer-text">22.0s</div>
+      </div>
+
+      <div class="math-timer-track">
+        <div id="math-timer-bar" class="math-timer-bar"></div>
+      </div>
+
+      <div id="math-question" class="math-question">Loading challenge...</div>
+
+      <div id="math-options" class="math-options"></div>
+
+      <div id="math-feedback" class="math-feedback">
+        <strong id="math-fb-title"></strong>
+        <p id="math-fb-detail" style="font-size: 0.92rem; line-height: 1.45;"></p>
+        <div style="display: flex; justify-content: flex-end;">
+          <button id="btn-math-resume" class="btn btn-primary btn-sm" type="button">RESUME RACE →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: TEACHER / ORGANIZER PIN UNLOCK -->
+  <div id="modal-admin-pin" class="modal-backdrop">
+    <div class="panel modal-box" style="width: min(400px, 92vw); text-align: center;">
+      <h2 style="font-family: var(--font-display); font-size: 1.25rem; margin-bottom: 8px;">TEACHER / ORGANIZER PIN</h2>
+      <p style="font-size: 0.84rem; color: var(--text-muted); margin-bottom: 14px;">
+        Enter Organizer PIN to unlock player removal on the leaderboard (Default Event PIN: <strong style="color: var(--cyan);">2026</strong>).
+      </p>
+      <div class="input-group" style="margin-bottom: 12px;">
+        <input id="input-admin-pin" type="password" maxlength="16" placeholder="Enter PIN (e.g. 2026)" autocomplete="off" />
+      </div>
+      <div id="pin-error" class="reg-error" style="min-height: 18px; margin-bottom: 10px;"></div>
+      <div style="display: flex; gap: 10px; justify-content: center;">
+        <button id="btn-pin-cancel" class="btn btn-secondary btn-sm" type="button">CANCEL</button>
+        <button id="btn-pin-submit" class="btn btn-primary btn-sm" type="button">UNLOCK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: PAUSE -->
+  <div id="modal-pause" class="modal-backdrop">
+    <div class="panel modal-box" style="text-align: center; width: min(400px, 92vw);">
+      <h2 style="font-family: var(--font-display); margin-bottom: 18px;">RACE PAUSED</h2>
+      <div style="display: flex; flex-direction: column; gap: 10px;">
+        <button id="btn-pause-resume" class="btn btn-primary" type="button">RESUME</button>
+        <button id="btn-pause-restart" class="btn" type="button">RESTART RACE</button>
+        <button id="btn-pause-settings" class="btn" type="button">SETTINGS</button>
+        <button id="btn-pause-menu" class="btn btn-secondary" type="button">RETURN TO MENU</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: SETTINGS -->
+  <div id="modal-settings" class="modal-backdrop">
+    <div class="panel modal-box">
+      <div class="panel-header" style="margin-bottom: 10px;">
+        <h2>SETTINGS</h2>
+        <button id="btn-settings-close" class="btn btn-sm btn-secondary" type="button">CLOSE</button>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <strong>Graphics Quality</strong>
+          <div style="font-size: 0.76rem; color: var(--text-muted);">Optimize shadows & detail for your computer</div>
+        </div>
+        <select id="set-quality">
+          <option value="low">Low (60 FPS School PC · No Bloom)</option>
+          <option value="medium">Medium (Balanced Shadows)</option>
+          <option value="high">High (Selective Bloom & Soft Shadows)</option>
+          <option value="ultra">Ultra (Full HDR Reflections & Bloom)</option>
+        </select>
+      </div>
+
+      <div class="setting-row">
+        <div><strong>Master Audio Mute</strong></div>
+        <button id="set-mute-btn" class="btn btn-sm" type="button">UNMUTED</button>
+      </div>
+
+      <div class="setting-row">
+        <div><strong>Master Volume</strong></div>
+        <input id="set-master-vol" type="range" min="0" max="100" value="80" />
+      </div>
+
+      <div class="setting-row">
+        <div><strong>Ambient Music Volume</strong></div>
+        <input id="set-music-vol" type="range" min="0" max="100" value="15" />
+      </div>
+
+      <div class="setting-row">
+        <div><strong>Sound Effects Volume</strong></div>
+        <input id="set-sfx-vol" type="range" min="0" max="100" value="85" />
+      </div>
+
+      <div class="setting-row">
+        <div><strong>Default Camera</strong></div>
+        <select id="set-camera">
+          <option value="0">3rd Person Chase</option>
+          <option value="1">Close Chase</option>
+          <option value="2">Hood Camera</option>
+          <option value="3">Cockpit Camera</option>
+        </select>
+      </div>
+
+      <div class="setting-row">
+        <div><strong>Steering Sensitivity</strong></div>
+        <input id="set-sensitivity" type="range" min="60" max="150" value="100" />
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <strong>Holographic #1 Ghost Car</strong>
+          <div style="font-size: 0.76rem; color: var(--text-muted);">Race against the fastest qualifying track lap ghost</div>
+        </div>
+        <select id="set-ghost">
+          <option value="on">Enabled (Auto-Fades &lt;5m)</option>
+          <option value="off">Hidden</option>
+        </select>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <strong>Dynamic Curvature Racing Line</strong>
+          <div style="font-size: 0.76rem; color: var(--text-muted);">Braking &amp; cornering guide (toggle anytime with L)</div>
+        </div>
+        <select id="set-line">
+          <option value="auto">Auto (On for Class 5–6)</option>
+          <option value="on">Always On</option>
+          <option value="off">Off</option>
+        </select>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <strong>Show Live FPS Telemetry</strong>
+          <div style="font-size: 0.76rem; color: var(--text-muted);">Display real-time frame rate indicator in top-right HUD</div>
+        </div>
+        <select id="set-fps">
+          <option value="off">Off</option>
+          <option value="on">On</option>
+        </select>
+      </div>
+
+      <div class="setting-row" style="border-bottom: none;">
+        <div>
+          <strong>Touchscreen Controls</strong>
+          <div style="font-size: 0.76rem; color: var(--text-muted);">Show on-screen pedals &amp; steering buttons</div>
+        </div>
+        <select id="set-touch">
+          <option value="auto">Auto-Detect</option>
+          <option value="on">Always On</option>
+          <option value="off">Off</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: HOW TO PLAY -->
+  <div id="modal-howto" class="modal-backdrop">
+    <div class="panel modal-box" style="width: min(720px, 95vw);">
+      <div class="panel-header" style="margin-bottom: 10px;">
+        <h2>HOW TO PLAY APEX OVERDRIVE</h2>
+        <button id="btn-howto-close" class="btn btn-sm btn-secondary" type="button">CLOSE</button>
+      </div>
+
+      <div class="howto-grid">
+        <div class="howto-card">
+          <h4>PC CONTROLS</h4>
+          <p>
+            <strong>W / ↑</strong> Accelerate<br />
+            <strong>S / ↓</strong> Brake / Reverse<br />
+            <strong>A / D or ← / →</strong> Steer<br />
+            <strong>SPACE</strong> Handbrake · <strong>SHIFT / N</strong> Nitro<br />
+            <strong>C</strong> Camera · <strong>B</strong> Look Back · <strong>L</strong> Racing Line · <strong>R</strong> Reset · <strong>ESC</strong> Pause
+          </p>
+        </div>
+        <div class="howto-card">
+          <h4>MATHEMATICS CHECKPOINTS</h4>
+          <p>
+            Each race has <strong>3 Sectors</strong>. At each checkpoint gate your car safely stops and presents a Math challenge for your Class Level. Answer before the countdown ends!
+          </p>
+        </div>
+        <div class="howto-card">
+          <h4>SCORING & NITRO REWARDS</h4>
+          <p>
+            Correct answers award <strong>100 Base + Speed Bonus + First-Attempt + Streak Bonus</strong> and unleash a <strong>NITRO BOOST</strong>! Wrong answers show the correct solution cleanly with no harsh penalty.
+          </p>
+        </div>
+        <div class="howto-card">
+          <h4>SCHOOL EVENT LEADERBOARD</h4>
+          <p>
+            Your qualifying score combines Math + Racing points. Only your best qualifying race ranks on the Top-15 Leaderboard across all connected school computers.
+          </p>
+        </div>
+      </div>
+
+      <div class="footer-actions">
+        <button id="btn-howto-ok" class="btn btn-primary" type="button">GOT IT — LET'S RACE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="/static/vendor/three.min.js"></script>
+  <script src="/static/vendor/GLTFLoader.js"></script>
+  <script src="/static/vendor/DRACOLoader.js"></script>
+  <script src="/static/vendor/CopyShader.js"></script>
+  <script src="/static/vendor/LuminosityHighPassShader.js"></script>
+  <script src="/static/vendor/EffectComposer.js"></script>
+  <script src="/static/vendor/RenderPass.js"></script>
+  <script src="/static/vendor/ShaderPass.js"></script>
+  <script src="/static/vendor/UnrealBloomPass.js"></script>
+  <script src="/static/js/math-bank.js"></script>
+  <script src="/static/js/audio.js"></script>
+  <script src="/static/js/cars.js"></script>
+  <script src="/static/js/tracks.js"></script>
+  <script src="/static/js/physics.js"></script>
+  <script src="/static/js/engine.js"></script>
+  <script src="/static/js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>APEX OVERDRIVE — Alpha Horizon Game & Website Portal</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at top left, rgba(0, 240, 255, 0.16), transparent 45%),
+        radial-gradient(circle at bottom right, rgba(255, 42, 133, 0.16), transparent 45%),
+        #040714;
+      color: #f8fafc;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .card {
+      width: min(920px, 96vw);
+      background: rgba(10, 15, 34, 0.92);
+      border: 1px solid rgba(0, 240, 255, 0.35);
+      border-radius: 20px;
+      padding: 36px;
+      box-shadow: 0 24px 68px rgba(0,0,0,0.7), 0 0 44px rgba(0,240,255,0.14);
+    }
+    h1 {
+      font-size: 2.3rem;
+      letter-spacing: 0.12em;
+      background: linear-gradient(90deg, #00f0ff, #fff, #ff2a85);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 8px;
+    }
+    p.lead { color: #94a3b8; line-height: 1.55; margin-bottom: 22px; }
+    .status {
+      padding: 12px 16px;
+      border-radius: 10px;
+      margin-bottom: 22px;
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .status.online { background: rgba(16,185,129,0.14); border: 1px solid rgba(16,185,129,0.55); color: #6ee7b7; }
+    .status.offline { background: rgba(245,158,11,0.14); border: 1px solid rgba(245,158,11,0.55); color: #fcd34d; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 16px;
+      margin-bottom: 22px;
+    }
+    .tile {
+      padding: 22px;
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(0, 240, 255, 0.25);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .tile h2 { font-size: 1.12rem; color: #00f0ff; }
+    .tile p { font-size: 0.9rem; color: #cbd5e1; line-height: 1.45; flex: 1; }
+    .btn {
+      display: inline-block;
+      text-align: center;
+      text-decoration: none;
+      padding: 12px 18px;
+      border-radius: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #fff;
+      background: linear-gradient(135deg, #00c6ff, #7c3aed 65%, #ff2a85);
+      cursor: pointer;
+      border: 0;
+    }
+    .btn.secondary { background: #1e293b; border: 1px solid rgba(0, 240, 255, 0.4); }
+    code {
+      background: rgba(0, 0, 0, 0.45);
+      padding: 3px 8px;
+      border-radius: 6px;
+      color: #00f0ff;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>APEX OVERDRIVE</h1>
+    <p class="lead">
+      Alpha Horizon Edition · Photorealistic Hypercars, Monaco Coastal Street &amp; Midnight Arena Circuits, and NCERT Class 5–8 Mathematics Competition.
+    </p>
+
+    <div id="srv-status" class="status offline">
+      <span id="srv-text">Checking APEX OVERDRIVE server ...</span>
+      <button class="btn secondary" style="padding:6px 12px; font-size:0.78rem;" onclick="checkServer()">RECHECK</button>
+    </div>
+
+    <div class="grid">
+      <div class="tile">
+        <h2>1. Official Game Website</h2>
+        <p>Full showcase featuring the Hypercar Fleet Gallery, Monaco &amp; Midnight Arena circuits, interactive NCERT Class 5–8 Syllabus Explorer, and Live Leaderboard management.</p>
+        <a id="link-website" class="btn" href="/website">OPEN GAME WEBSITE →</a>
+      </div>
+      <div class="tile">
+        <h2>2. Play Racing Game</h2>
+        <p>Jump straight into the 3D racing client with slipstream drafting, pack-racing opponents, collectibles stars, and Math Checkpoint Nitro bursts.</p>
+        <a id="link-game" class="btn" href="/">LAUNCH 3D GAME →</a>
+      </div>
+      <div class="tile">
+        <h2>3. Projector / Stage Display</h2>
+        <p>Dedicated spectator scoreboard display synced live via SSE across every school computer on your LAN.</p>
+        <a id="link-display" class="btn secondary" href="/display">OPEN STAGE DISPLAY →</a>
+      </div>
+    </div>
+
+    <div style="font-size: 0.88rem; color: #94a3b8; line-height: 1.55;">
+      <strong>Quick Startup:</strong> Double-click <code>START_APEX_OVERDRIVE.bat</code> for local/LAN play or <code>SHARE_PUBLIC_LINK.bat</code> for an instant public HTTPS link.
+    </div>
+  </div>
+
+  <script>
+    const PORTAL_BASE = window.location.protocol.startsWith("http") ? "" : "http://127.0.0.1:5000";
+    document.getElementById("link-website").href = `${PORTAL_BASE}/website`;
+    document.getElementById("link-game").href = `${PORTAL_BASE}/`;
+    document.getElementById("link-display").href = `${PORTAL_BASE}/display`;
+
+    async function checkServer() {
+      const box = document.getElementById("srv-status");
+      const txt = document.getElementById("srv-text");
+      try {
+        const res = await fetch(`${PORTAL_BASE}/api/health`, { cache: "no-store" });
+        if (!res.ok) throw new Error();
+        const data = await res.json();
+        box.className = "status online";
+        const activeUrl = data.publicUrl || data.lanUrl || window.location.origin;
+        txt.textContent = `Server LIVE (${data.totalRankedPlayers || 0} ranked racers) · URL: ${activeUrl}`;
+      } catch (_) {
+        box.className = "status offline";
+        txt.textContent = "Server is not running yet — double-click START_APEX_OVERDRIVE.bat or SHARE_PUBLIC_LINK.bat to start it.";
+      }
+    }
+    checkServer();
+    setInterval(checkServer, 4000);
+  </script>
+</body>
+</html>
