@@ -392,6 +392,29 @@
       color: #e0f2fe;
       font-size: 0.72rem;
     }
+
+    body.disp-lb-solo .site-nav,
+    body.disp-lb-solo .broadcast-ticker {
+      display: none !important;
+    }
+
+    #disp-lb-panel.lb-maximized {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      width: 100vw;
+      height: 100vh;
+      max-width: none;
+      margin: 0;
+      border-radius: 0;
+      overflow-y: auto;
+      background: rgba(5, 8, 22, 0.98);
+      padding: 28px 36px;
+    }
+
+    #disp-pin-modal {
+      z-index: 10010;
+    }
   </style>
 </head>
 <body>
@@ -741,7 +764,7 @@
 
       <section id="disp-podium" class="podium-grid"></section>
 
-      <section class="panel" style="padding: 24px;">
+      <section id="disp-lb-panel" class="panel" style="padding: 24px;">
         <div class="panel-header" style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px;">
           <div>
             <h2>LIVE TOP-15 SCHOOL LEADERBOARD</h2>
@@ -750,6 +773,7 @@
             </small>
           </div>
           <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+            <button id="btn-disp-lb-maximize" type="button" class="btn btn-sm" title="Maximize Leaderboard Solo View">⛶ MAXIMIZE</button>
             <button id="btn-disp-export" type="button" class="btn btn-sm" style="display: none;">⬇ EXPORT CSV</button>
             <button id="btn-disp-manage" type="button" class="btn btn-sm btn-secondary">🔒 ORGANIZER MODE</button>
             <button id="btn-disp-lb-refresh" type="button" class="btn btn-sm">↻ REFRESH</button>
@@ -1267,6 +1291,35 @@
 
       $("btn-disp-lb-refresh").addEventListener("click", loadInitial);
       $("btn-disp-refresh").addEventListener("click", loadInitial);
+
+      function setDispLbMaximized(active) {
+        const panel = $("disp-lb-panel");
+        const btn = $("btn-disp-lb-maximize");
+        const enabled = Boolean(active);
+        if (panel) panel.classList.toggle("lb-maximized", enabled);
+        document.body.classList.toggle("disp-lb-solo", enabled);
+        if (btn) {
+          btn.textContent = enabled ? "✕ MINIMIZE" : "⛶ MAXIMIZE";
+          btn.title = enabled ? "Exit Full-Screen Leaderboard (Esc)" : "Maximize Leaderboard Solo View";
+          btn.classList.toggle("btn-magenta", enabled);
+        }
+      }
+
+      $("btn-disp-lb-maximize").addEventListener("click", () => {
+        const isMax = $("disp-lb-panel").classList.contains("lb-maximized");
+        setDispLbMaximized(!isMax);
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if (
+          e.key === "Escape" &&
+          $("disp-lb-panel").classList.contains("lb-maximized") &&
+          !$("disp-pin-modal").classList.contains("open")
+        ) {
+          e.preventDefault();
+          setDispLbMaximized(false);
+        }
+      });
       $("btn-disp-export").addEventListener("click", async () => {
         if (!organizerPin) {
           $("disp-pin-modal").classList.add("open");

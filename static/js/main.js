@@ -436,6 +436,9 @@
   }
 
   function showScreen(screenId) {
+    if (screenId !== "screen-leaderboard" && typeof setLeaderboardMaximized === "function") {
+      setLeaderboardMaximized(false);
+    }
     if (screenId !== "screen-register" && document.activeElement && typeof document.activeElement.blur === "function") {
       document.activeElement.blur();
     }
@@ -1073,6 +1076,25 @@
       : "Local-Only Mode: Start the Python server (python app.py) to share this leaderboard live across all school computers.";
   }
 
+  function setLeaderboardMaximized(active) {
+    const lbScreen = $("screen-leaderboard");
+    const btn = $("btn-lb-maximize");
+    const enabled = Boolean(active);
+    if (lbScreen) lbScreen.classList.toggle("lb-maximized", enabled);
+    document.body.classList.toggle("lb-solo-mode", enabled);
+    if (btn) {
+      btn.textContent = enabled ? "✕ MINIMIZE" : "⛶ MAXIMIZE";
+      btn.title = enabled ? "Exit Full-Screen Leaderboard (Esc)" : "Maximize Leaderboard Solo View";
+      btn.classList.toggle("btn-magenta", enabled);
+    }
+  }
+
+  $("btn-lb-maximize").addEventListener("click", () => {
+    window.ApexAudio.playClick();
+    const isMax = $("screen-leaderboard").classList.contains("lb-maximized");
+    setLeaderboardMaximized(!isMax);
+  });
+
   $("btn-lb-refresh").addEventListener("click", () => {
     window.ApexAudio.playClick();
     fetchLeaderboard();
@@ -1080,6 +1102,7 @@
 
   $("btn-lb-back").addEventListener("click", () => {
     window.ApexAudio.playClick();
+    setLeaderboardMaximized(false);
     showScreen(state.prevScreenBeforeLeaderboard || "screen-menu");
   });
 
@@ -2127,6 +2150,17 @@
   }
 
   window.addEventListener("keydown", (e) => {
+    if (
+      e.code === "Escape" &&
+      $("screen-leaderboard") &&
+      $("screen-leaderboard").classList.contains("active") &&
+      $("screen-leaderboard").classList.contains("lb-maximized") &&
+      !$("modal-admin-pin").classList.contains("open")
+    ) {
+      e.preventDefault();
+      setLeaderboardMaximized(false);
+      return;
+    }
     const ae = document.activeElement;
     if (ae && ae.tagName === "INPUT" && ae.closest(".screen.active, .modal-backdrop.open")) return;
 

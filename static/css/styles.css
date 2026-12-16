@@ -1735,6 +1735,37 @@ html, body {
   margin-bottom: 6px;
 }
 
+/* Leaderboard Full-Viewport Solo Maximize Mode */
+body.lb-solo-mode #top-bar {
+  display: none !important;
+}
+
+body.lb-solo-mode #screen-leaderboard {
+  padding: 0 !important;
+  transform: none !important;
+  transition: none !important;
+  z-index: 9999 !important;
+}
+
+#screen-leaderboard.lb-maximized .wide-panel {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  max-height: 100vh;
+  margin: 0;
+  border-radius: 0;
+  overflow-y: auto;
+  background: rgba(5, 8, 22, 0.98);
+  padding: 28px 36px;
+}
+
+#modal-admin-pin {
+  z-index: 10010;
+}
+
 @media (max-width: 760px) {
   .math-options {
     grid-template-columns: 1fr;

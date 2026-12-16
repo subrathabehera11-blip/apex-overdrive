@@ -372,6 +372,270 @@
     return new THREE.CanvasTexture(canvas);
   }
 
+  function createStorefrontSignTexture(THREE, title, subtitle, bg, borderCol, titleCol, subCol) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1024;
+    canvas.height = 256;
+    const ctx = canvas.getContext("2d");
+
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 1024, 256);
+
+    // Subtle brushed architectural gradient sheen
+    const grad = ctx.createLinearGradient(0, 0, 1024, 256);
+    grad.addColorStop(0, "rgba(255,255,255,0.06)");
+    grad.addColorStop(0.5, "rgba(255,255,255,0.0)");
+    grad.addColorStop(1, "rgba(255,255,255,0.05)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 1024, 256);
+
+    ctx.strokeStyle = borderCol;
+    ctx.lineWidth = 10;
+    ctx.strokeRect(10, 10, 1004, 236);
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = titleCol;
+    if (subtitle) {
+      ctx.font = "900 92px Orbitron, Segoe UI, Arial, sans-serif";
+      ctx.fillText(title, 512, 104, 940);
+      ctx.fillStyle = subCol || borderCol;
+      ctx.font = "700 34px Orbitron, Segoe UI, Arial, sans-serif";
+      ctx.fillText(subtitle, 512, 186, 900);
+    } else {
+      const fontSize = title.length > 18 ? 60 : 78;
+      ctx.font = `900 ${fontSize}px Orbitron, Segoe UI, Arial, sans-serif`;
+      ctx.fillText(title, 512, 128, 950);
+    }
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.anisotropy = 4;
+    return tex;
+  }
+
+  function buildPermanentRoadsideLandmarks(THREE, samples, SAMPLE_COUNT, halfW, isExpressway, isClearOfTrack) {
+    const landmarkGroup = new THREE.Group();
+    const reserved = [];
+
+    const spots = isExpressway
+      ? [
+          { type: "dood", u: 0.125, side: 1 },
+          { type: "buti", u: 0.48, side: -1 },
+          { type: "bakliwal", u: 0.875, side: 1 },
+        ]
+      : [
+          { type: "dood", u: 0.055, side: 1 },
+          { type: "buti", u: 0.48, side: -1 },
+          { type: "bakliwal", u: 0.875, side: 1 },
+        ];
+
+    const metalDark = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.36, metalness: 0.68 });
+    const steelMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.28, metalness: 0.82 });
+    const concreteMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.82, metalness: 0.12 });
+    const goldTrimMat = new THREE.MeshStandardMaterial({ color: 0xd4a373, roughness: 0.24, metalness: 0.84 });
+
+    for (const spot of spots) {
+      const idx = Math.floor(((spot.u % 1) + 1) % 1 * SAMPLE_COUNT) % SAMPLE_COUNT;
+      const s = samples[idx];
+      const latDist = halfW + 11.4;
+      const pos = s.pos.clone().addScaledVector(s.right, spot.side * latDist);
+      if (!isClearOfTrack(pos.x, pos.z, halfW + 9.4, 16)) continue;
+
+      reserved.push({ x: pos.x, z: pos.z, r: 19 });
+
+      const aimX = s.pos.x - s.tan.x * 16;
+      const aimZ = s.pos.z - s.tan.z * 16;
+      const facingYaw = Math.atan2(aimX - pos.x, aimZ - pos.z);
+
+      const unit = new THREE.Group();
+      unit.position.set(pos.x, s.pos.y - 0.12, pos.z);
+      unit.rotation.y = facingYaw;
+
+      if (spot.type === "dood") {
+        // 1. DOOD FACTORY — Modern industrial dairy building with brushed silos & crisp fascia sign
+        const plaza = new THREE.Mesh(new THREE.BoxGeometry(19.5, 0.25, 13.0), concreteMat);
+        plaza.position.set(0, 0.12, 0.8);
+        unit.add(plaza);
+
+        const body = new THREE.Mesh(new THREE.BoxGeometry(17.2, 8.2, 10.0), metalDark);
+        body.position.set(0, 4.1, 0);
+        unit.add(body);
+
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(17.4, 0.38, 10.2), steelMat);
+        stripe.position.set(0, 5.7, 0);
+        unit.add(stripe);
+
+        const glassMat = new THREE.MeshStandardMaterial({
+          color: 0x1e3a5f,
+          emissive: 0x38bdf8,
+          emissiveIntensity: 0.42,
+          roughness: 0.16,
+          metalness: 0.45,
+        });
+        const glassBay = new THREE.Mesh(new THREE.BoxGeometry(12.2, 3.3, 0.24), glassMat);
+        glassBay.position.set(0, 2.3, 5.05);
+        unit.add(glassBay);
+
+        const canopy = new THREE.Mesh(new THREE.BoxGeometry(13.6, 0.35, 2.8), steelMat);
+        canopy.position.set(0, 4.45, 6.2);
+        unit.add(canopy);
+
+        // Twin stainless dairy silos on left rooftop wing
+        [-5.6, -2.5].forEach((sx) => {
+          const silo = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.35, 4.0, 14), steelMat);
+          silo.position.set(sx, 10.1, -1.4);
+          const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 1.35, 0.65, 14), steelMat);
+          cap.position.set(sx, 12.4, -1.4);
+          unit.add(silo, cap);
+        });
+
+        const signTex = createStorefrontSignTexture(
+          THREE,
+          "DOOD FACTORY",
+          "PURE DAIRY & COLD CHAIN",
+          "#071224",
+          "#38bdf8",
+          "#f8fafc",
+          "#7dd3fc"
+        );
+        const signMat = new THREE.MeshStandardMaterial({
+          map: signTex,
+          emissiveMap: signTex,
+          emissive: 0xffffff,
+          emissiveIntensity: 0.72,
+          roughness: 0.35,
+          metalness: 0.1,
+        });
+        const sign = new THREE.Mesh(new THREE.BoxGeometry(15.6, 3.4, 0.38), signMat);
+        sign.position.set(0, 7.6, 5.22);
+        unit.add(sign);
+      } else if (spot.type === "buti") {
+        // 2. BUTI (Boutique) — Sleek designer storefront with warm display bays & champagne gold trim
+        const plaza = new THREE.Mesh(new THREE.BoxGeometry(16.8, 0.25, 12.2), concreteMat);
+        plaza.position.set(0, 0.12, 0.8);
+        unit.add(plaza);
+
+        const obsidianMat = new THREE.MeshStandardMaterial({ color: 0x0b0f1b, roughness: 0.28, metalness: 0.55 });
+        const body = new THREE.Mesh(new THREE.BoxGeometry(14.5, 8.0, 9.6), obsidianMat);
+        body.position.set(0, 4.0, 0);
+        unit.add(body);
+
+        [-6.9, 0, 6.9].forEach((px) => {
+          const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.48, 8.1, 0.45), goldTrimMat);
+          pillar.position.set(px, 4.05, 4.82);
+          unit.add(pillar);
+        });
+
+        const winMat = new THREE.MeshStandardMaterial({
+          color: 0x2b1d0e,
+          emissive: 0xf59e0b,
+          emissiveIntensity: 0.44,
+          roughness: 0.14,
+          metalness: 0.35,
+        });
+        [-3.4, 3.4].forEach((wx) => {
+          const win = new THREE.Mesh(new THREE.BoxGeometry(5.6, 3.8, 0.22), winMat);
+          win.position.set(wx, 2.35, 4.86);
+          unit.add(win);
+        });
+
+        const awning = new THREE.Mesh(new THREE.BoxGeometry(13.8, 0.28, 2.4), goldTrimMat);
+        awning.position.set(0, 4.65, 5.9);
+        unit.add(awning);
+
+        const signTex = createStorefrontSignTexture(
+          THREE,
+          "BUTI",
+          "B O U T I Q U E",
+          "#090b14",
+          "#d4a373",
+          "#fef3c7",
+          "#fbbf24"
+        );
+        const signMat = new THREE.MeshStandardMaterial({
+          map: signTex,
+          emissiveMap: signTex,
+          emissive: 0xffffff,
+          emissiveIntensity: 0.72,
+          roughness: 0.32,
+          metalness: 0.15,
+        });
+        const sign = new THREE.Mesh(new THREE.BoxGeometry(13.8, 3.5, 0.38), signMat);
+        sign.position.set(0, 7.2, 5.02);
+        unit.add(sign);
+      } else {
+        // 3. BAKLIWAL STUDY INSTITUTION — Multi-story modern academic institute with lit classrooms & canopy
+        const plaza = new THREE.Mesh(new THREE.BoxGeometry(22.2, 0.25, 13.6), concreteMat);
+        plaza.position.set(0, 0.12, 1.0);
+        unit.add(plaza);
+
+        const instWinTex = createNightFacadeTexture(THREE, ["#fef3c7", "#38bdf8", "#e0f2fe", "#fde68a"], "#0d162b");
+        const campusMat = new THREE.MeshStandardMaterial({
+          map: instWinTex,
+          emissiveMap: instWinTex,
+          emissive: 0xfff8e7,
+          emissiveIntensity: 0.54,
+          roughness: 0.35,
+          metalness: 0.38,
+        });
+        const body = new THREE.Mesh(new THREE.BoxGeometry(20.0, 12.2, 10.6), campusMat);
+        body.position.set(0, 6.1, 0);
+        unit.add(body);
+
+        const finMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.35 });
+        [-9.6, 9.6].forEach((fx) => {
+          const fin = new THREE.Mesh(new THREE.BoxGeometry(0.55, 12.4, 1.1), finMat);
+          fin.position.set(fx, 6.2, 5.25);
+          unit.add(fin);
+        });
+
+        const lobbyMat = new THREE.MeshStandardMaterial({
+          color: 0x1e3a5f,
+          emissive: 0x7dd3fc,
+          emissiveIntensity: 0.4,
+          roughness: 0.16,
+        });
+        const lobby = new THREE.Mesh(new THREE.BoxGeometry(9.6, 3.4, 0.3), lobbyMat);
+        lobby.position.set(0, 1.85, 5.36);
+        const canopy = new THREE.Mesh(new THREE.BoxGeometry(11.4, 0.42, 3.6), metalDark);
+        canopy.position.set(0, 4.1, 6.9);
+        const canopyTrim = new THREE.Mesh(new THREE.BoxGeometry(11.5, 0.14, 3.7), finMat);
+        canopyTrim.position.set(0, 4.32, 6.9);
+        [-4.5, 4.5].forEach((cx) => {
+          const col = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 4.0, 8), steelMat);
+          col.position.set(cx, 2.0, 8.2);
+          unit.add(col);
+        });
+        unit.add(lobby, canopy, canopyTrim);
+
+        const signTex = createStorefrontSignTexture(
+          THREE,
+          "BAKLIWAL STUDY INSTITUTION",
+          "MATHEMATICS & SCIENCE EXCELLENCE",
+          "#061024",
+          "#38bdf8",
+          "#ffffff",
+          "#7dd3fc"
+        );
+        const signMat = new THREE.MeshStandardMaterial({
+          map: signTex,
+          emissiveMap: signTex,
+          emissive: 0xffffff,
+          emissiveIntensity: 0.74,
+          roughness: 0.32,
+          metalness: 0.1,
+        });
+        const sign = new THREE.Mesh(new THREE.BoxGeometry(19.2, 3.8, 0.42), signMat);
+        sign.position.set(0, 10.9, 5.52);
+        unit.add(sign);
+      }
+
+      landmarkGroup.add(unit);
+    }
+
+    return { landmarkGroup, reserved };
+  }
+
   function createCollectibleStarMesh(THREE) {
     const group = new THREE.Group();
 
@@ -958,6 +1222,26 @@
       lineColorAttr.needsUpdate = true;
     }
 
+    const { landmarkGroup, reserved: landmarkReserved } = buildPermanentRoadsideLandmarks(
+      THREE,
+      samples,
+      SAMPLE_COUNT,
+      halfW,
+      isExpressway,
+      isClearOfTrack
+    );
+    group.add(landmarkGroup);
+
+    function isNearLandmark(x, z, extraR = 0) {
+      for (const lr of landmarkReserved) {
+        const dx = x - lr.x;
+        const dz = z - lr.z;
+        const rr = lr.r + extraR;
+        if (dx * dx + dz * dz < rr * rr) return true;
+      }
+      return false;
+    }
+
     const tunnelRibs = [];
     const animatedBillboards = [];
 
@@ -1012,7 +1296,7 @@
         [-1, 1].forEach((side, sIdx) => {
           const dist = halfW + 19 + (i % 3) * 8;
           const bPos = s.pos.clone().addScaledVector(s.right, side * dist);
-          if (!isClearOfTrack(bPos.x, bPos.z, halfW + 15.5, 16)) return;
+          if (!isClearOfTrack(bPos.x, bPos.z, halfW + 15.5, 16) || isNearLandmark(bPos.x, bPos.z, 8)) return;
 
           const w = 15 + ((i * 7) % 10);
           const d = 15 + ((i * 11) % 10);
@@ -1022,7 +1306,7 @@
 
           if (i % (step * 2) === 8) {
             const adPos = s.pos.clone().addScaledVector(s.right, side * (halfW + 6.4));
-            if (isClearOfTrack(adPos.x, adPos.z, halfW + 4.5, 14)) {
+            if (isClearOfTrack(adPos.x, adPos.z, halfW + 4.5, 14) && !isNearLandmark(adPos.x, adPos.z, 4)) {
               const ad = new THREE.Mesh(adGeo, adMats[(i + sIdx) % adMats.length]);
               ad.position.set(adPos.x, s.pos.y + 9.2, adPos.z);
               ad.rotation.y = yaw + (side > 0 ? -Math.PI / 2 : Math.PI / 2);
@@ -1178,7 +1462,7 @@
         // Land side (-1): Dark rugged Coastal Cliffs & Rocky Embankments + Hilltop Hotels
         const cliffDist = halfW + 17.5 + ((i * 3) % 7);
         const cPos = s.pos.clone().addScaledVector(s.right, -cliffDist);
-        if (isClearOfTrack(cPos.x, cPos.z, halfW + 12.5, 15)) {
+        if (isClearOfTrack(cPos.x, cPos.z, halfW + 12.5, 15) && !isNearLandmark(cPos.x, cPos.z, 8)) {
           cliffs.push({
             x: cPos.x,
             y: s.pos.y,
@@ -1340,7 +1624,7 @@
         const side = k % 2 === 0 ? 1 : -1; // +1 bay palm promenade, -1 hillside cypress
         const lat = halfW + 7.4 + ((k * 7) % 10) * 1.1;
         const pos = s.pos.clone().addScaledVector(s.right, side * lat);
-        if (!isClearOfTrack(pos.x, pos.z, halfW + 6.8, 15)) continue;
+        if (!isClearOfTrack(pos.x, pos.z, halfW + 6.8, 15) || isNearLandmark(pos.x, pos.z, -2)) continue;
         const scale = 0.85 + ((k * 19) % 10) * 0.045;
         const yaw = ((k * 37) % 100) * 0.0628;
         const entry = { x: pos.x, y: s.pos.y - 0.15, z: pos.z, scale, yaw };
@@ -1417,7 +1701,7 @@
         const side = k % 2 === 0 ? 1 : -1;
         const lat = halfW + 7.8 + ((k % 3) * 1.4);
         const pos = s.pos.clone().addScaledVector(s.right, side * lat);
-        if (!isClearOfTrack(pos.x, pos.z, halfW + 7.2, 15)) continue;
+        if (!isClearOfTrack(pos.x, pos.z, halfW + 7.2, 15) || isNearLandmark(pos.x, pos.z, -2)) continue;
         urbanSpots.push({
           x: pos.x,
           y: s.pos.y,
